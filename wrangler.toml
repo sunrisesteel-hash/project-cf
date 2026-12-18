@@ -1,0 +1,10 @@
+name = "project-cf"            # HARUS sama dengan nama Worker di Cloudflare (Workers & Pages)
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+keep_vars = true               # variabel yang diisi lewat dashboard TIDAK dihapus saat deploy
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
