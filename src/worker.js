@@ -4,6 +4,7 @@ import * as upload from '../functions/api/upload.js';
 import * as users from '../functions/api/users.js';
 import * as files from '../functions/api/files.js';
 import { getUser } from '../functions/_lib/auth.js';
+import { getDb } from '../functions/_lib/db.js';
 
 const routes = { '/api/login': login, '/api/projects': projects, '/api/upload': upload, '/api/users': users, '/api/files': files };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -12,7 +13,15 @@ const REQUIRED = ['TIDB_DATABASE_URL', 'AUTH_SECRET'];
 export default {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname.replace(/\/$/, '');
-    if (path === '/api/health') return json({ ok: REQUIRED.every((k) => !!env[k]), hasUrl: !!env.TIDB_DATABASE_URL, hasAuthSecret: !!env.AUTH_SECRET, hasGasUrl: !!env.GAS_UPLOAD_URL, hasGasSecret: !!env.GAS_UPLOAD_SECRET });
+    if (path === '/api/health') {
+      const out = { ok: REQUIRED.every((k) => !!env[k]), hasUrl: !!env.TIDB_DATABASE_URL, hasAuthSecret: !!env.AUTH_SECRET, hasGasUrl: !!env.GAS_UPLOAD_URL, hasGasSecret: !!env.GAS_UPLOAD_SECRET };
+      // DIAGNOSTIK SEMENTARA: /api/health?db=1 (hapus blok ini setelah login berhasil)
+      if (new URL(request.url).searchParams.get('db') === '1' && out.hasUrl) {
+        try { [out.dbInfo] = await getDb(env).execute("SELECT DATABASE() AS db,(SELECT COUNT(*) FROM users) AS users,(SELECT LEFT(password_hash,8) FROM users WHERE username='admin' LIMIT 1) AS adminHashStart"); }
+        catch (e) { out.dbError = String(e && e.message ? e.message : e); }
+      }
+      return json(out);
+    }
     const mod = routes[path];
     if (!mod) return path.startsWith('/api/') ? json({ ok: false, error: 'Endpoint tidak ada' }, 404) : env.ASSETS.fetch(request);
     const missing = REQUIRED.filter((k) => !env[k]);
