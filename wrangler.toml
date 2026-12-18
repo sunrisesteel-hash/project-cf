@@ -1,4 +1,9 @@
-name = "hse-project-development"
-pages_build_output_dir = "public"
+name = "project-cf"            # HARUS sama dengan nama proyek di Cloudflare (Workers & Pages)
+main = "src/worker.js"
 compatibility_date = "2025-01-01"
 compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
