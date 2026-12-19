@@ -15,12 +15,21 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg) c
 .chip{border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:12px;background:#fff}.chip.on{background:var(--ink);color:#fff}
 .hatch{background:repeating-linear-gradient(135deg,#bdb8ae 0 1px,transparent 1px 6px);border:1px solid #bdb8ae;border-radius:14px}
 .row{background:var(--sb);border-radius:16px;padding:10px 12px}
+#sbov{display:none}
+.sbx{display:none}
+@media(max-width:1023px){
+aside.sb{position:fixed!important;top:12px;bottom:12px;left:12px;z-index:50;width:280px;max-width:85vw;height:auto!important;display:flex!important;transform:translateX(-120%);transition:transform .25s ease;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+aside.sb.open{transform:none}
+#sbov.open{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40}
+.sbx{display:grid}
+}
+@media(min-width:1024px){aside.sb.col{display:none!important}}
 </style></head><body><div id="app"></div><div id="modal"></div>
 <script>
 const ST=['Open','Receive','Approve','Proses','Revisi','Finish'],LB={Open:'Request'},ROLE={admin:'Admin',pengguna:'Pengguna',approval:'Approval',operator:'Operator'},
 SC={Open:['#F8DCCB','#B9511D'],Receive:['#E0ECD4','#4B742E'],Approve:['#77B349','#fff'],Proses:['#272E26','#fff'],Revisi:['#D86429','#fff'],Finish:['#4B742E','#fff']},
 NAV=[['dash','Dashboard'],'Alur Project',['Open','Menu User (Request)'],['Receive','Menu Operator (Receive)'],['Approve','Menu Approval'],['Proses','Menu Proses'],['Revisi','Menu Revisi'],['Finish','Menu Finish'],'Workspace',['cal','Kalender Reminder'],['rep','Laporan & Export'],['usr','Manajemen User','admin'],['look','Tampilan','admin'],['pfx','Penamaan File','admin'],['mail','Notifikasi Email','admin']];
-let me,list=[],rem=[],users=[],S={},CF={},NT={config:{},recipients:[]},view='dash',q='',flt='',pj='',from='',to='',cm=new Date();
+let me,list=[],rem=[],users=[],S={},CF={},NT={config:{},recipients:[]},view='dash',sbo=false,sbc=false,q='',flt='',pj='',from='',to='',cm=new Date();
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const adm=()=>me&&me.role==='admin',K=()=>sessionStorage.getItem('k')||'';
 const api=(u,o={})=>fetch(u,{...o,headers:{...(o.headers||{}),'x-api-key':K()}}).then(async r=>{const j=await r.json();if(r.status===401&&!u.includes('/api/login')&&!u.includes('/api/settings'))login('Sesi berakhir, silakan login lagi');return j}).catch(()=>({ok:false,error:'Koneksi gagal'}));
@@ -35,17 +44,6 @@ async function img(f,max,type,qual){const i=await new Promise(r=>{const x=new Im
 async function up(f,p){if(f.size>1e6&&!f.type.startsWith('image/'))return{ok:false,error:f.name+' melebihi 1 MB'};const x=f.type.startsWith('image/')?new File([await img(f,1600,'image/jpeg',.85)],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'}):f,fd=new FormData();fd.append('file',x);fd.append('target',x.type.startsWith('image/')?'foto':'dokumen');fd.append('ref',p.code);fd.append('refTable','projects');fd.append('refId',p.id);return api('/api/upload',{method:'POST',body:fd})}
 const reader=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
 
-(function forceCustomFavicon() {
-        const iconUrl = "https://sunrise-steel-mr.blogspot.com/favicon.ico?v=" + Date.now();
-        document.querySelectorAll("link[rel*='icon']").forEach(el => el.remove());
-        const link = document.createElement("link");
-        link.rel = "icon";
-        link.type = "image/x-icon";
-        link.href = iconUrl;
-        document.head.appendChild(link);
-      })();
-
-  
 function look(){document.body.style.backgroundImage=(me?S.app_bg:S.login_bg)?`url(${me?S.app_bg:S.login_bg})`:'none'}
 function login(msg=''){sessionStorage.removeItem('k');me=null;$('#modal').innerHTML='';look();$('#app').innerHTML=`<div class="min-h-screen grid place-items-center p-4"><div class="card w-full max-w-sm p-7 space-y-3 shadow-xl" style="background:rgba(248,247,242,.96)"><img src="${logo('login_logo')}" class="h-16 object-contain" alt="Sunrise Steel"><h1 class="text-xl font-extrabold">HSE Project & Development</h1><p class="text-sm" style="color:var(--or)">${esc(msg)}</p><input id="u" class="in" placeholder="Username" autocomplete="username"><input id="p" type="password" class="in" placeholder="Password" autocomplete="current-password"><button id="go" class="b1 w-full">Masuk</button></div></div>`;
 $('#go').onclick=async()=>{$('#go').disabled=true;const r=await jp('/api/login',{username:$('#u').value,password:$('#p').value});if(r.ok){sessionStorage.setItem('k',r.data.apiKey);sessionStorage.removeItem('pop');me=r.data;view='dash';load()}else login(r.error)};$('#p').onkeydown=e=>{if(e.key==='Enter')$('#go').click()}}
@@ -54,11 +52,11 @@ if(!sessionStorage.getItem('pop')){sessionStorage.setItem('pop','1');if(rem.some
 
 function rowsF(){let v=list;if(ST.includes(view))v=v.filter(p=>p.status===view);else if(flt)v=v.filter(p=>p.status===flt);if(pj)v=v.filter(p=>String(p.id)===pj);if(from)v=v.filter(p=>D(p.submit_date)>=from);if(to)v=v.filter(p=>D(p.submit_date)<=to);const k=q.trim().toLowerCase();return k?v.filter(p=>(p.code+' '+p.title).toLowerCase().includes(k)):v}
 function R(){const side=NAV.map(n=>typeof n==='string'?`<div class="sec">${n}</div>`:n[2]&&!adm()?'':`<button data-v="${n[0]}" class="nav ${view===n[0]?'on':''}"><span>${n[1]}</span>${ST.includes(n[0])?`<span class="cnt">${cnt(n[0])}</span>`:''}</button>`).join('');
-$('#app').innerHTML=`<div class="flex gap-3 p-3 min-h-screen"><aside class="hidden lg:flex flex-col w-60 shrink-0 sb p-3 sticky top-3 self-start" style="height:calc(100vh - 24px)"><div class="flex items-center gap-2 px-1 py-2"><img src="${logo('app_logo')}" class="h-10 object-contain"></div>
+$('#app').innerHTML=`<div class="flex gap-3 p-3 min-h-screen"><div id="sbov" class="${sbo?'open':''}"></div><aside id="sbar" class="hidden lg:flex flex-col w-60 shrink-0 sb p-3 sticky top-3 self-start ${sbo?'open':''} ${sbc?'col':''}" style="height:calc(100vh - 24px)"><div class="flex items-center gap-2 px-1 py-2"><img src="${logo('app_logo')}" class="h-10 object-contain"><button id="sbx" class="sbx b2 !px-3 !py-1 ml-auto place-items-center" aria-label="Tutup menu">✕</button></div>
 <div class="st p-3 my-2 text-xs"><b>HSE Project & Development</b><div style="color:var(--mut)">Role: ${ROLE[me.role]}</div></div><nav class="space-y-0.5 flex-1 overflow-auto">${side}</nav>
 <div class="rounded-2xl p-3 mb-2 text-xs" style="background:var(--lg);color:#fff"><b>${ROLE[me.role]} aktif</b><div>${actionable().length} project menunggu tindakan Anda</div></div>
 <div class="flex items-center gap-2"><div class="w-9 h-9 rounded-full grid place-items-center text-xs font-bold text-white" style="background:var(--dg)">${esc(ini(me.name))}</div><div class="flex-1 min-w-0 text-xs"><b class="block truncate">${esc(me.name)}</b><span style="color:var(--mut)">${esc(me.code||'')}</span></div><button id="lo" class="b2 !px-3 !py-1">Keluar</button></div></aside>
-<main class="flex-1 min-w-0 space-y-3"><div class="flex flex-wrap items-center gap-2 justify-between"><h1 class="text-xl lg:text-2xl font-extrabold">Selamat datang, ${esc(me.name)}</h1><div class="flex gap-2 items-center"><input id="q" class="in !w-44 !rounded-full" placeholder="Cari ID / nama..." value="${esc(q)}">${['pengguna','admin'].includes(me.role)?'<button id="nw" class="b1">+ Request Project</button>':''}<button id="lo2" class="b2 lg:hidden">Keluar</button></div></div>
+<main class="flex-1 min-w-0 space-y-3"><div class="flex flex-wrap items-center gap-2 justify-between"><div class="flex items-center gap-2 min-w-0"><button id="sbt" class="b2 !px-3 !py-2 shrink-0" aria-label="Tampilkan / sembunyikan menu" title="Menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1 class="text-xl lg:text-2xl font-extrabold">Selamat datang, ${esc(me.name)}</h1></div><div class="flex gap-2 items-center"><input id="q" class="in !w-44 !rounded-full" placeholder="Cari ID / nama..." value="${esc(q)}">${['pengguna','admin'].includes(me.role)?'<button id="nw" class="b1">+ Request Project</button>':''}<button id="lo2" class="b2 lg:hidden">Keluar</button></div></div>
 <select id="mv" class="in lg:hidden">${NAV.filter(n=>typeof n!=='string'&&!(n[2]&&!adm())).map(n=>`<option value="${n[0]}" ${view===n[0]?'selected':''}>${n[1]}</option>`).join('')}</select>${page()}</main></div>`;bindAll()}
 const actionable=()=>list.filter(p=>p.actions&&p.actions.length);
 const page=()=>({dash,cal,rep,usr,lk,pf,ml})[view==='look'?'lk':view==='pfx'?'pf':view==='mail'?'ml':view]?.()||stv();
@@ -103,7 +101,9 @@ $('#mts').onclick=async()=>{$('#mts').disabled=true;msg('Mengirim email uji...',
 $('#ra').onclick=()=>rform();document.querySelectorAll('[data-re]').forEach(b=>b.onclick=()=>rform(NT.recipients.find(r=>String(r.id)===b.dataset.re)));
 document.querySelectorAll('[data-rt]').forEach(b=>b.onclick=async()=>{const[i,a]=b.dataset.rt.split('|');const r=await jp('/api/notif',{id:i,active:+a},'PATCH');r.ok?load():alert(r.error)});
 document.querySelectorAll('[data-rd]').forEach(b=>b.onclick=async()=>{if(!confirm('Hapus alamat email ini?'))return;const r=await api('/api/notif?id='+b.dataset.rd,{method:'DELETE'});r.ok?load():alert(r.error)})}}
-function bindAll(){bindX();document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;flt='';q='';load()});$('#mv').onchange=e=>{view=e.target.value;flt='';q='';load()};
+function sbSet(){const a=$('#sbar'),o=$('#sbov');if(!a)return;a.classList.toggle('open',sbo);o.classList.toggle('open',sbo);a.classList.toggle('col',sbc)}
+function bindAll(){bindX();document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;flt='';q='';sbo=false;load()});$('#mv').onchange=e=>{view=e.target.value;flt='';q='';sbo=false;load()};
+$('#sbt').onclick=()=>{if(innerWidth<1024)sbo=!sbo;else sbc=!sbc;sbSet()};$('#sbov').onclick=$('#sbx').onclick=()=>{sbo=false;sbSet()};
 document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>pd(b.dataset.id));document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{const[i,t]=b.dataset.act.split('|');act(list.find(p=>String(p.id)===i),t)});
 document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{flt=b.dataset.f;R()});document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>day(b.dataset.d));
 const lo=()=>login();if($('#lo'))$('#lo').onclick=lo;if($('#lo2'))$('#lo2').onclick=lo;if($('#nw'))$('#nw').onclick=form;
