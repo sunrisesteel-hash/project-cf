@@ -1,6 +1,6 @@
 // Apps Script: Deploy > Web App (Execute as: Me, Access: Anyone). Deploy ulang (New version) setiap mengubah kode.
-const SECRET = 'ISI_TOKEN_RAHASIA';                 // sama dengan GAS_UPLOAD_SECRET di Cloudflare
-const ALLOWED_FOLDERS = ['ISI_ID_FOLDER_FOTO', 'ISI_ID_FOLDER_DOKUMEN'];     // sama dengan upload-config.js
+const SECRET = 'HafidzAlfath2026';                 // sama dengan GAS_UPLOAD_SECRET di Cloudflare
+const ALLOWED_FOLDERS = ['1Qy0ITXrbeT2xzMk0UfI1bGG4aQANt5gK', '1ghUpXIEKqjYef4Roiwb7AHIslo9eq0Gb'];     // sama dengan upload-config.js
 function doPost(e) {
   try {
     const b = JSON.parse(e.postData.contents);
