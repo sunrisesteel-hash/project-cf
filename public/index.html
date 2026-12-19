@@ -44,6 +44,16 @@ async function img(f,max,type,qual){const i=await new Promise(r=>{const x=new Im
 async function up(f,p){if(f.size>1e6&&!f.type.startsWith('image/'))return{ok:false,error:f.name+' melebihi 1 MB'};const x=f.type.startsWith('image/')?new File([await img(f,1600,'image/jpeg',.85)],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'}):f,fd=new FormData();fd.append('file',x);fd.append('target',x.type.startsWith('image/')?'foto':'dokumen');fd.append('ref',p.code);fd.append('refTable','projects');fd.append('refId',p.id);return api('/api/upload',{method:'POST',body:fd})}
 const reader=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
 
+  (function forceCustomFavicon() {
+        const iconUrl = "https://sunrise-steel-mr.blogspot.com/favicon.ico?v=" + Date.now();
+        document.querySelectorAll("link[rel*='icon']").forEach(el => el.remove());
+        const link = document.createElement("link");
+        link.rel = "icon";
+        link.type = "image/x-icon";
+        link.href = iconUrl;
+        document.head.appendChild(link);
+      })();
+
 function look(){document.body.style.backgroundImage=(me?S.app_bg:S.login_bg)?`url(${me?S.app_bg:S.login_bg})`:'none'}
 function login(msg=''){sessionStorage.removeItem('k');me=null;$('#modal').innerHTML='';look();$('#app').innerHTML=`<div class="min-h-screen grid place-items-center p-4"><div class="card w-full max-w-sm p-7 space-y-3 shadow-xl" style="background:rgba(248,247,242,.96)"><img src="${logo('login_logo')}" class="h-16 object-contain" alt="Sunrise Steel"><h1 class="text-xl font-extrabold">HSE Project & Development</h1><p class="text-sm" style="color:var(--or)">${esc(msg)}</p><input id="u" class="in" placeholder="Username" autocomplete="username"><input id="p" type="password" class="in" placeholder="Password" autocomplete="current-password"><button id="go" class="b1 w-full">Masuk</button></div></div>`;
 $('#go').onclick=async()=>{$('#go').disabled=true;const r=await jp('/api/login',{username:$('#u').value,password:$('#p').value});if(r.ok){sessionStorage.setItem('k',r.data.apiKey);sessionStorage.removeItem('pop');me=r.data;view='dash';load()}else login(r.error)};$('#p').onkeydown=e=>{if(e.key==='Enter')$('#go').click()}}
