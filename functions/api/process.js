@@ -2,14 +2,13 @@ import { getDb, run } from '../_lib/db.js';
 import { json } from '../_lib/auth.js';
 import { STAGES, PSTATUS, listProcess } from '../_lib/process.js';
 // Pemrosesan project (Buying, Laser Cutting, Bending, Welding, Finishing). Dibaca lewat GET /api/projects?id=..
-// Ditulis oleh operator (saat project berstatus Proses/Revisi) dan admin (kapan saja).
+// Menambah, mengubah, menghapus: hanya Operator dan Admin. Role lain hanya bisa melihat (GET).
 const WRITE = ['operator', 'admin'];
 const budgetOk = (v) => Number.isInteger(v) && v >= 0 && v <= 999999999999;
 async function guard(env, user, projectId) {
-  if (!WRITE.includes(user.role)) return json({ ok: false, error: 'Hanya Operator atau Admin yang boleh mengelola pemrosesan' }, 403);
-  const [p] = await getDb(env).execute('SELECT id,status FROM projects WHERE id=?', [projectId]);
+  if (!WRITE.includes(user.role)) return json({ ok: false, error: 'Hanya Operator atau Admin yang boleh menambah, mengubah, atau menghapus pemrosesan' }, 403);
+  const [p] = await getDb(env).execute('SELECT id FROM projects WHERE id=?', [projectId]);
   if (!p) return json({ ok: false, error: 'Project tidak ditemukan' }, 404);
-  if (user.role !== 'admin' && !['Proses', 'Revisi'].includes(p.status)) return json({ ok: false, error: 'Pemrosesan hanya bisa diisi saat project berstatus Proses atau Revisi' }, 400);
   return null;
 }
 export async function onRequestPost({ request, env, user }) {
@@ -44,6 +43,6 @@ export async function onRequestDelete({ request, env, user }) {
   return json({ ok: true });
 }
 export async function onRequestGet({ request, env }) {
-  const pid = new URL(request.url).searchParams.get('project_id'); if (!pid) return json({ ok: false, error: 'project_id wajib' }, 400);
-  return json({ ok: true, data: await listProcess(env, pid) });
+  const pid = new URL(request.url).searchParams.get('project_id');   // tanpa project_id = semua project
+  return json({ ok: true, data: await listProcess(env, pid || null) });
 }
