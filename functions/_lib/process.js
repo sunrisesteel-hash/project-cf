@@ -1,7 +1,7 @@
 import { getDb } from './db.js';
 export const STAGES = ['Buying', 'Laser Cutting', 'Bending', 'Welding', 'Finishing'];
 export const PSTATUS = ['Belum Mulai', 'Proses', 'Selesai'];
-const COLS = 'x.id,x.project_id,x.stage,x.description,x.budget,x.status,x.created_by_name,x.created_at,x.updated_at,p.code AS project_code,p.title AS project_title,p.status AS project_status';
+const COLS = 'x.id,x.project_id,x.stage,x.description,x.budget,x.status,x.created_by_name,x.req_username,x.req_name,x.req_description,x.created_at,x.updated_at,p.code AS project_code,p.title AS project_title,p.status AS project_status';
 // Daftar pemrosesan, lengkap dengan foto dokumentasinya. Tanpa projectId = semua project (maks 500 data terbaru)
 export async function listProcess(env, projectId = null, ownerId = null) {   // ownerId: batasi ke project buatan pengguna itu
   const db = getDb(env);
