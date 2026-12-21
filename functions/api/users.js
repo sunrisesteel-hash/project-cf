@@ -1,5 +1,6 @@
 import { getDb, run } from '../_lib/db.js';
 import { hashPw, json } from '../_lib/auth.js';
+import { insertWithCode } from '../_lib/seq.js';
 const ROLES = ['admin', 'pengguna', 'approval', 'operator'];
 const no = () => json({ ok: false, error: 'Hanya admin yang boleh mengelola user' }, 403);
 export async function onRequestGet({ env, user }) {
@@ -11,9 +12,9 @@ export async function onRequestPost({ request, env, user }) {
   const b = await request.json(), un = String(b.username || '').trim().toLowerCase(), nm = String(b.name || '').trim();
   if (!/^[a-z0-9._-]{3,30}$/.test(un) || !nm || String(b.password || '').length < 8 || !ROLES.includes(b.role)) return json({ ok: false, error: 'Username 3-30 karakter (huruf kecil/angka), nama wajib, role valid, password minimal 8 karakter' }, 400);
   try {
-    const r = await run(env, 'INSERT INTO users (user_code,username,password_hash,name,gender,position,department,role) VALUES (?,?,?,?,?,?,?,?)',
-      ['T' + crypto.randomUUID().slice(0, 8), un, await hashPw(b.password), nm, b.gender || null, b.position || null, b.department || null, b.role]);
-    await run(env, 'UPDATE users SET user_code=? WHERE id=?', ['U' + String(r.lastInsertId).padStart(3, '0'), r.lastInsertId]);
+    const hp = await hashPw(b.password);
+    await insertWithCode(env, 'users', 'user_code', 'U', 3, 'INSERT INTO users (user_code,username,password_hash,name,gender,position,department,role) VALUES (?,?,?,?,?,?,?,?)',
+      (code) => [code, un, hp, nm, b.gender || null, b.position || null, b.department || null, b.role]);
   } catch { return json({ ok: false, error: 'Username sudah dipakai' }, 409); }
   return json({ ok: true });
 }
