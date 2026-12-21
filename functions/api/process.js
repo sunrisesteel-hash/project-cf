@@ -42,7 +42,7 @@ export async function onRequestDelete({ request, env, user }) {
   await db.execute('DELETE FROM project_process WHERE id=?', [x.id]);
   return json({ ok: true });
 }
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ request, env, user }) {
   const pid = new URL(request.url).searchParams.get('project_id');   // tanpa project_id = semua project
-  return json({ ok: true, data: await listProcess(env, pid || null) });
+  return json({ ok: true, data: await listProcess(env, pid || null, user.role === 'pengguna' ? user.id : null) });
 }
