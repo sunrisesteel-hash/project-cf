@@ -7,9 +7,10 @@ import * as reminders from '../functions/api/reminders.js';
 import * as settings from '../functions/api/settings.js';
 import * as notif from '../functions/api/notif.js';
 import * as config from '../functions/api/config.js';
+import * as processApi from '../functions/api/process.js';
 import { getUser } from '../functions/_lib/auth.js';
 
-const routes = { '/api/login': login, '/api/projects': projects, '/api/upload': upload, '/api/users': users, '/api/files': files, '/api/reminders': reminders, '/api/settings': settings, '/api/notif': notif, '/api/config': config };
+const routes = { '/api/login': login, '/api/projects': projects, '/api/upload': upload, '/api/users': users, '/api/files': files, '/api/reminders': reminders, '/api/settings': settings, '/api/notif': notif, '/api/config': config, '/api/process': processApi };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } });
 const REQUIRED = ['TIDB_DATABASE_URL', 'AUTH_SECRET'];
 
