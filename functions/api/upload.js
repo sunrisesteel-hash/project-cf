@@ -5,6 +5,7 @@ import { UPLOAD_TARGETS, MAX_PHOTOS_PER_PROJECT } from '../_lib/upload-config.js
 import { buildFileName } from '../_lib/filename.js';
 export async function onRequestPost({ request, env, user }) { // login & x-api-key sudah dicek di worker.js; admin dan user boleh upload
   try {
+    if (user.role === 'approval') return json({ ok: false, error: 'Role Approval tidak bisa menambah file atau foto' }, 403);   // Approval hanya melakukan approve
     const form = await request.formData(), file = form.get('file'), target = String(form.get('target') || ''), cfg = UPLOAD_TARGETS[target];
     if (!cfg) return json({ ok: false, error: 'Target upload tidak dikenal' }, 400);
     if (!cfg.folderId || cfg.folderId.startsWith('ISI_')) return json({ ok: false, error: 'ID folder Drive belum diisi di functions/_lib/upload-config.js' }, 500);
