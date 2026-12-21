@@ -1,6 +1,7 @@
 import { getDb, run } from '../_lib/db.js';
 import { json } from '../_lib/auth.js';
 import { sendNotification } from '../_lib/mail.js';
+import { listProcess } from '../_lib/process.js';
 // Alur: Open -(operator)-> Receive -(approval)-> Approve -(operator)-> Proses -(operator)-> Finish | Revisi(hanya jika lewat estimasi) -> Proses/Finish
 const FLOW = { Open: [['Receive', 'operator']], Receive: [['Approve', 'approval']], Approve: [['Proses', 'operator']], Proses: [['Finish', 'operator'], ['Revisi', 'operator']], Revisi: [['Proses', 'operator'], ['Finish', 'operator']] };
 const DC = { Receive: 'received_date', Approve: 'approved_date', Proses: 'process_date', Revisi: 'revision_date', Finish: 'finish_date' };
@@ -20,7 +21,8 @@ export async function onRequestGet({ request, env, user }) {
   const [p] = await db.execute(`SELECT ${COLS} FROM projects WHERE id=?`, [id]); if (!p) return json({ ok: false, error: 'Tidak ditemukan' }, 404);
   return json({ ok: true, data: { ...p, actions: actions(p, user),
     history: await db.execute('SELECT status,note,by_name,created_at FROM project_history WHERE project_id=? ORDER BY id', [id]),
-    files: await db.execute("SELECT id,target,file_name,mime_type,file_url,thumb_url FROM files WHERE ref_table='projects' AND ref_id=? ORDER BY id", [id]) } });
+    files: await db.execute("SELECT id,target,file_name,mime_type,file_url,thumb_url FROM files WHERE ref_table='projects' AND ref_id=? ORDER BY id", [id]),
+    process: await listProcess(env, id) } });
 }
 export async function onRequestPost({ request, env, ctx, user }) {
   if (!['pengguna', 'admin'].includes(user.role)) return json({ ok: false, error: 'Hanya role Pengguna yang boleh membuat request' }, 403);
@@ -57,6 +59,6 @@ export async function onRequestPatch({ request, env, ctx, user }) {
 export async function onRequestDelete({ request, env, user }) {
   if (user.role !== 'admin') return json({ ok: false, error: 'Hanya admin yang boleh menghapus' }, 403);
   const id = new URL(request.url).searchParams.get('id'), db = getDb(env); if (!id) return json({ ok: false, error: 'id wajib' }, 400);
-  for (const q of ['DELETE FROM project_history WHERE project_id=?', 'DELETE FROM reminders WHERE project_id=?', "DELETE FROM files WHERE ref_table='projects' AND ref_id=?", 'DELETE FROM projects WHERE id=?']) await db.execute(q, [id]);
+  for (const q of ["DELETE FROM files WHERE ref_table='project_process' AND ref_id IN (SELECT id FROM project_process WHERE project_id=?)", 'DELETE FROM project_process WHERE project_id=?', 'DELETE FROM project_history WHERE project_id=?', 'DELETE FROM reminders WHERE project_id=?', "DELETE FROM files WHERE ref_table='projects' AND ref_id=?", 'DELETE FROM projects WHERE id=?']) await db.execute(q, [id]);
   return json({ ok: true });
 }
