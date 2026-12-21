@@ -17,8 +17,10 @@ export async function onRequestPost({ request, env, user }) {
   if (!PSTATUS.includes(status)) return json({ ok: false, error: 'Status tidak valid' }, 400);
   if (!budgetOk(budget)) return json({ ok: false, error: 'Budget harus angka rupiah bulat, 0 atau lebih' }, 400);
   const bad = await guard(env, user, b.project_id); if (bad) return bad;
-  const r = await run(env, 'INSERT INTO project_process (project_id,stage,description,budget,status,created_by_name) VALUES (?,?,?,?,?,?)',
-    [b.project_id, b.stage, String(b.description || '').trim().slice(0, 1000) || null, budget, status, user.name]);
+  // username, nama pemohon, dan deskripsi diambil dari data project
+  const [pj] = await getDb(env).execute('SELECT p.created_by_name,p.description,COALESCE(u.username,(SELECT username FROM users WHERE name=p.created_by_name LIMIT 1)) AS username FROM projects p LEFT JOIN users u ON u.id=p.created_by WHERE p.id=?', [b.project_id]);
+  const r = await run(env, 'INSERT INTO project_process (project_id,stage,description,budget,status,created_by_name,req_username,req_name,req_description) VALUES (?,?,?,?,?,?,?,?,?)',
+    [b.project_id, b.stage, String(b.description || '').trim().slice(0, 1000) || null, budget, status, user.name, pj?.username ?? null, pj?.created_by_name ?? null, pj?.description ?? null]);
   return json({ ok: true, data: { id: r.lastInsertId } });
 }
 export async function onRequestPatch({ request, env, user }) {
