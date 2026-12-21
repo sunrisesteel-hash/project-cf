@@ -29,6 +29,14 @@ CREATE TABLE files (
 CREATE TABLE settings (k VARCHAR(40) PRIMARY KEY, v MEDIUMTEXT);
 DROP TABLE IF EXISTS email_recipients;
 CREATE TABLE email_recipients (id BIGINT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(100) NOT NULL UNIQUE, name VARCHAR(100), active TINYINT(1) DEFAULT 1, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+DROP TABLE IF EXISTS project_process;
+CREATE TABLE IF NOT EXISTS project_process (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY, project_id BIGINT NOT NULL,
+  stage VARCHAR(20) NOT NULL,                                  -- Buying | Laser Cutting | Bending | Welding | Finishing
+  description TEXT, budget BIGINT NOT NULL DEFAULT 0,          -- rupiah, tanpa desimal
+  status VARCHAR(20) NOT NULL DEFAULT 'Belum Mulai',           -- Belum Mulai | Proses | Selesai
+  created_by_name VARCHAR(100), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_pp (project_id));
 -- Admin awal: admin / Admin12345 (GANTI lewat Manajemen User > Edit)
 INSERT INTO users (user_code,username,password_hash,name,gender,position,department,role) VALUES
  ('U001','admin','a1b2c3d4e5f60718$3be7f0285bfe91a3d13e41e542ac3500e2f5b4135ce526dcdaab509d6173966f','Administrator','Laki-laki','Administrator','HSE','admin');
