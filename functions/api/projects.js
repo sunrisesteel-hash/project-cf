@@ -16,9 +16,9 @@ const notify = (env, ctx, request, p, status, user, note) => {
 const dateOk = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
 const remind = (env, p, date, status, note, by) => run(env, 'INSERT INTO reminders (remind_date,project_id,project_code,project_title,status,note,by_name) VALUES (?,?,?,?,?,?,?)', [date, p.id, p.code, p.title, status, note, by]);
 export async function onRequestGet({ request, env, user }) {
-  const db = getDb(env), id = new URL(request.url).searchParams.get('id');
-  if (!id) { const rows = await db.execute(`SELECT ${COLS},(SELECT COUNT(*) FROM files f WHERE f.ref_table='projects' AND f.ref_id=projects.id) AS file_count FROM projects ORDER BY id DESC LIMIT 500`); return json({ ok: true, data: rows.map((p) => ({ ...p, actions: actions(p, user) })) }); }
-  const [p] = await db.execute(`SELECT ${COLS} FROM projects WHERE id=?`, [id]); if (!p) return json({ ok: false, error: 'Tidak ditemukan' }, 404);
+  const db = getDb(env), id = new URL(request.url).searchParams.get('id'), own = user.role === 'pengguna'; // Pengguna hanya melihat project buatannya sendiri
+  if (!id) { const rows = await db.execute(`SELECT ${COLS},(SELECT COUNT(*) FROM files f WHERE f.ref_table='projects' AND f.ref_id=projects.id) AS file_count FROM projects ${own ? 'WHERE created_by=?' : ''} ORDER BY id DESC LIMIT 500`, own ? [user.id] : []); return json({ ok: true, data: rows.map((p) => ({ ...p, actions: actions(p, user) })) }); }
+  const [p] = await db.execute(`SELECT ${COLS},created_by FROM projects WHERE id=?`, [id]); if (!p || (own && String(p.created_by) !== String(user.id))) return json({ ok: false, error: 'Tidak ditemukan' }, 404);
   return json({ ok: true, data: { ...p, actions: actions(p, user),
     history: await db.execute('SELECT status,note,by_name,created_at FROM project_history WHERE project_id=? ORDER BY id', [id]),
     files: await db.execute("SELECT id,target,file_name,mime_type,file_url,thumb_url FROM files WHERE ref_table='projects' AND ref_id=? ORDER BY id", [id]) } });
@@ -29,8 +29,8 @@ export async function onRequestPost({ request, env, ctx, user }) {
   if (!t) return json({ ok: false, error: 'Nama project wajib diisi' }, 400);
   if (!/^https?:\/\/\S+$/.test(String(b.drive_link || '').trim())) return json({ ok: false, error: 'Link Drive wajib diisi (diawali https://)' }, 400);
   if (!dateOk(b.due_date)) return json({ ok: false, error: 'Tanggal/estimasi dibutuhkan wajib diisi' }, 400);
-  const r = await insertWithCode(env, 'projects', 'code', 'P', 4, 'INSERT INTO projects (code,title,description,drive_link,due_date,status,submit_date,created_by_name) VALUES (?,?,?,?,?,?,?,?)',
-    (code) => [code, t, b.description || null, b.drive_link.trim(), b.due_date, 'Open', today(), user.name]);
+  const r = await insertWithCode(env, 'projects', 'code', 'P', 4, 'INSERT INTO projects (code,title,description,drive_link,due_date,status,submit_date,created_by_name,created_by) VALUES (?,?,?,?,?,?,?,?,?)',
+    (code) => [code, t, b.description || null, b.drive_link.trim(), b.due_date, 'Open', today(), user.name, user.id]);
   const p = { id: r.id, code: r.code, title: t };
   await run(env, 'INSERT INTO project_history (project_id,status,note,by_name) VALUES (?,?,?,?)', [p.id, 'Open', 'Request dibuat', user.name]);
   await remind(env, p, today(), 'Open', 'Request dibuat', user.name);
@@ -57,6 +57,6 @@ export async function onRequestPatch({ request, env, ctx, user }) {
 export async function onRequestDelete({ request, env, user }) {
   if (user.role !== 'admin') return json({ ok: false, error: 'Hanya admin yang boleh menghapus' }, 403);
   const id = new URL(request.url).searchParams.get('id'), db = getDb(env); if (!id) return json({ ok: false, error: 'id wajib' }, 400);
-  for (const q of ['DELETE FROM project_history WHERE project_id=?', 'DELETE FROM reminders WHERE project_id=?', "DELETE FROM files WHERE ref_table='projects' AND ref_id=?", 'DELETE FROM projects WHERE id=?']) await db.execute(q, [id]);
+  for (const q of ["DELETE FROM files WHERE ref_table='project_process' AND ref_id IN (SELECT id FROM project_process WHERE project_id=?)", 'DELETE FROM project_process WHERE project_id=?', 'DELETE FROM project_history WHERE project_id=?', 'DELETE FROM reminders WHERE project_id=?', "DELETE FROM files WHERE ref_table='projects' AND ref_id=?", 'DELETE FROM projects WHERE id=?']) await db.execute(q, [id]);
   return json({ ok: true });
 }
